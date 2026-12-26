@@ -60,7 +60,9 @@ TODAY = os.environ.get('PAWTY_DATE', datetime.date.today().isoformat())
 LM_PATH = os.path.join(SRC, 'lastmod.json')
 LM_SEED = not os.path.exists(LM_PATH)          # first run: English keeps its config date
 LM = {} if LM_SEED else json.load(open(LM_PATH, encoding='utf-8'))
+TEXT = {}   # hash of the visible words only, used by tools/indexnow.py to report real changes
 def touch(lang, pg, u, content):
+    TEXT[u] = hashlib.sha256(plain(re.sub(r'<nav class="rel".*?</nav>', '', content, flags=re.S)).encode()).hexdigest()[:16]
     h = hashlib.sha256(content.encode()).hexdigest()[:16]
     old = LM.get(u)
     if old and old['h'] == h: return
@@ -117,7 +119,7 @@ SOCIAL = ['https://www.instagram.com/pawty.app', 'https://www.tiktok.com/@pawty.
           'https://x.com/pawtyapp', 'https://www.facebook.com/profile.php?id=61593301785199',
           'https://apps.apple.com/app/id6805087382', 'https://play.google.com/store/apps/details?id=com.pawty']
 ORG = {"@type": "Organization", "@id": "https://pawtyapp.com/#org", "name": "Pawty", "url": "https://pawtyapp.com/",
-       "logo": "https://pawtyapp.com/icon-512.png", "email": "info@pawtyapp.com", "sameAs": SOCIAL}
+       "logo": "https://pawtyapp.com/img/icon-512.png", "email": "info@pawtyapp.com", "sameAs": SOCIAL}
 SECTION = {'guides.html': 'CollectionPage', 'blog.html': 'Blog', 'marketplace.html': 'CollectionPage',
            'approach.html': 'AboutPage', 'partners.html': 'WebPage', 'support.html': 'FAQPage',
            'legal/privacy.html': 'WebPage', 'legal/terms.html': 'WebPage'}
@@ -170,6 +172,18 @@ def fit_title(t):
     core = m.group(1)
     return core + ' — Pawty' if len(core) + 8 <= TITLE_MAX else core
 
+RELATED = js('related.json')
+def related(lang, path, chrome, meta, behav, gshared):
+    ids = {'guides/' + g['slug']: g['id'] for g in gshared}
+    out = ''
+    for k in RELATED.get(path[:-5], []):
+        if k in ids: name = behav[ids[k]]['n']; img = f'/img/{k}.webp'
+        else:
+            name = html.unescape(meta[k + '.html']['headline'])
+            img = re.search(r'<img class="cover" src="([^"]+)"', rd(f'lang/{lang}/pages/{k}.html')).group(1)
+        out += f'<a href="/{k}.html"><img src="{img}" alt="" width="800" height="600" loading="lazy"><span>{esc(name)}</span></a>'
+    return f'<nav class="rel" aria-labelledby="rel-h"><h2 id="rel-h">{esc(chrome["related_title"])}</h2><div class="relg">{out}</div></nav>\n' if out else ''
+
 def build_lang(lang):
     L = f'lang/{lang}/'
     chrome = js(L + 'chrome.json'); meta = js(L + 'pages.json'); gtext = js(L + 'guides.json')
@@ -206,6 +220,9 @@ def build_lang(lang):
             main = render(body, dict(chrome, lang=lang, shop_js_v=h8(SHOPJS), stores=stores, stores_hero=stores_hero, guide_cards=cards), path)
             title = m['title']; desc = m['description']
             ld = article_ld(m['headline'], desc, u, pg['date']) if pg.get('ld') == 'article' else m.get('ld')
+        rel = related(lang, path, chrome, meta, behav, gshared)
+        if rel:
+            i = main.rindex('<div class="cta-box">'); main = main[:i] + rel + main[i:]
         title = fit_title(title)
         item_urls = {'guides.html': [url(lang, 'guides/' + g['slug'] + '.html') for g in gshared],
                      'blog.html': [url(lang, p['path']) for p in PAGES if p['path'].startswith('post-') and available(lang, p['path'])]}
@@ -269,6 +286,7 @@ if __name__ == '__main__':
     for l in LANGS: allw += build_lang(l)
     wr('sitemap.xml', sitemap())
     wr('llms.txt', llms())
+    json.dump(dict(sorted(TEXT.items())), open(os.path.join(SRC, 'texthash.json'), 'w', encoding='utf-8'), indent=0)
     json.dump(dict(sorted(LM.items())), open(LM_PATH, 'w', encoding='utf-8'), indent=0)
     if CSS_MODE != 'inline':
         wr('assets/site.css', CSS); wr('assets/site.js', JS); wr('assets/shop.js', SHOPJS)
