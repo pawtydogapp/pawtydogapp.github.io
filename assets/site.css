@@ -531,3 +531,6 @@ article li,.legal li{margin-bottom:9px;padding-left:2px;font-size:17px}
 .relg img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:var(--mint)}
 .relg span{display:block;padding:12px 14px 14px;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
 @media (max-width:600px){.relg{grid-template-columns:minmax(0,1fr);gap:10px}.relg a{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center}.relg img{height:100%;min-height:72px}}
+/* r14 card photos fill the card, featured photo fills the stacked card */
+.gcard .gimg{max-width:none}
+@media (max-width:900px){.feat img{width:100%}}
