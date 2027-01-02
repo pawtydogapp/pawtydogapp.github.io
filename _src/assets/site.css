@@ -534,3 +534,5 @@ article li,.legal li{margin-bottom:9px;padding-left:2px;font-size:17px}
 /* r14 card photos fill the card, featured photo fills the stacked card */
 .gcard .gimg{max-width:none}
 @media (max-width:900px){.feat img{width:100%}}
+/* r15 sister app line in the footer */
+footer .low .sib{margin-top:6px}footer .low .sib a{color:var(--dg);font-weight:700}
